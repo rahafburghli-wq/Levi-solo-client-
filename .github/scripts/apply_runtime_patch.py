@@ -185,5 +185,5 @@ stub_path.write_text(stub)
 readme_path.write_text(readme)
 status_path.write_text(status)
 manifest["version"] = "0.2.1-dev"
-manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n")
+manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 print("LeviClient button/menu patch applied.")
