@@ -507,7 +507,7 @@ new_toggle = r'''  void storeModuleEnabled(std::string_view moduleId, bool enabl
 
   bool registerAirJumpButton() {
     pl::modmenu::ButtonBuilder button("client.airjump.touch", "Air Jump");
-    const bool registered = button.moduleId("movement.airjump")
+    return button.moduleId("movement.airjump")
         .modId(mSelf.getId())
         .label("AIR")
         .behavior(pl::modmenu::ButtonBehavior::Click)
@@ -518,48 +518,47 @@ new_toggle = r'''  void storeModuleEnabled(std::string_view moduleId, bool enabl
           }
         })
         .registerButton();
-    return registered;
   }
 
   void onFeatureToggle(std::string_view moduleId, bool enabled) {
     if (moduleId == "movement.airjump") {
       if (!enabled) {
         AirJumpRuntime::instance().disable();
-        pl::modmenu::unregisterButton("client.airjump.touch");
+        enqueueMenuAction([] { pl::modmenu::unregisterButton("client.airjump.touch"); });
         storeModuleEnabled(moduleId, false);
         return;
       }
 
       const auto session = SessionGuard::instance().check();
       if (!session.allowed()) {
-        pl::modmenu::setModuleEnabled(moduleId, false);
+        enqueueMenuAction([id = std::string(moduleId)] { pl::modmenu::setModuleEnabled(id, false); });
         mSelf.getLogger().warn("AirJump blocked: {}.", session.reason);
         storeModuleEnabled(moduleId, false);
         return;
       }
 
       if (!AirJumpRuntime::instance().enable(configSnapshot().extraAirJumps)) {
-        pl::modmenu::setModuleEnabled(moduleId, false);
+        enqueueMenuAction([id = std::string(moduleId)] { pl::modmenu::setModuleEnabled(id, false); });
         mSelf.getLogger().warn("AirJump blocked: this exact game build or its tick hook is unsupported.");
         storeModuleEnabled(moduleId, false);
         return;
       }
 
-      if (!registerAirJumpButton()) {
-        AirJumpRuntime::instance().disable();
-        pl::modmenu::setModuleEnabled(moduleId, false);
-        mSelf.getLogger().warn("AirJump blocked: the on-screen AIR button could not be registered.");
-        storeModuleEnabled(moduleId, false);
-        return;
-      }
-
       storeModuleEnabled(moduleId, true);
+      enqueueMenuAction([this] {
+        if (!registerAirJumpButton()) {
+          AirJumpRuntime::instance().disable();
+          storeModuleEnabled("movement.airjump", false);
+          pl::modmenu::setModuleEnabled("movement.airjump", false);
+          mSelf.getLogger().warn("AirJump stopped: the on-screen AIR button could not be registered.");
+        }
+      });
       mSelf.getLogger().info("AirJump enabled in verified local single-player. Tap AIR while airborne.");
       return;
     }
 
     if (enabled) {
-      pl::modmenu::setModuleEnabled(moduleId, false);
+      enqueueMenuAction([id = std::string(moduleId)] { pl::modmenu::setModuleEnabled(id, false); });
       const auto feature = std::find_if(kFeatures.begin(), kFeatures.end(),
           [moduleId](const FeatureSlot &candidate) { return candidate.id == moduleId; });
       const std::string_view label = feature == kFeatures.end() ? moduleId : feature->shortName;
@@ -568,6 +567,10 @@ new_toggle = r'''  void storeModuleEnabled(std::string_view moduleId, bool enabl
                              label, session.reason);
       storeModuleEnabled(moduleId, false);
       return;
+    }
+    if (moduleId == "movement.airjump") {
+      AirJumpRuntime::instance().disable();
+      enqueueMenuAction([] { pl::modmenu::unregisterButton("client.airjump.touch"); });
     }
     storeModuleEnabled(moduleId, false);
   }'''
