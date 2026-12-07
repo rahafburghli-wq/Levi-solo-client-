@@ -44,7 +44,7 @@ s = replace_once(
 s = replace_once(
     s,
     '#include <algorithm>\n',
-    '#include <algorithm>\n#include <array>\n#include <chrono>\n#include <cstddef>\n#include <cstdint>\n#include <cstring>\n#include <elf.h>\n#include <link.h>\n#include <sys/uio.h>\n#include <unistd.h>\n',
+    '#include <algorithm>\n#include <array>\n#include <chrono>\n#include <condition_variable>\n#include <cstddef>\n#include <cstdint>\n#include <cstring>\n#include <deque>\n#include <elf.h>\n#include <functional>\n#include <link.h>\n#include <mutex>\n#include <sys/uio.h>\n#include <thread>\n#include <unistd.h>\n',
     "standard include block",
 )
 
@@ -462,6 +462,83 @@ s = replace_once(
     "  bool load() {\n    std::lock_guard lock(mConfigMutex);",
     "  bool load() {\n    SessionGuard::instance().initialize(&mSelf.getLogger());\n    AirJumpRuntime::instance().setLogger(&mSelf.getLogger());\n    std::lock_guard lock(mConfigMutex);",
     "load method",
+)
+s = replace_once(
+    s,
+    "  bool enable() {\n    // Remove only LeviClient's old button/HUD. Keep LeviLauncher's large floating\n",
+    "  bool enable() {\n    startMenuWorker();\n    // Remove only LeviClient's old button/HUD. Keep LeviLauncher's large floating\n",
+    "start menu worker",
+)
+s = replace_once(
+    s,
+    "  bool disable() {\n    unregisterAll();",
+    "  bool disable() {\n    stopMenuWorker();\n    unregisterAll();",
+    "stop menu worker on disable",
+)
+s = replace_once(
+    s,
+    "  bool unload() {\n    mLoaded.store(false, std::memory_order_release);\n    unregisterAll();",
+    "  bool unload() {\n    mLoaded.store(false, std::memory_order_release);\n    stopMenuWorker();\n    unregisterAll();",
+    "stop menu worker on unload",
+)
+s = replace_once(
+    s,
+    "  std::atomic_bool mLoaded{false};\n\n  ClientConfig configSnapshot()",
+    """  std::atomic_bool mLoaded{false};
+  std::mutex mMenuQueueMutex;
+  std::condition_variable mMenuQueueCv;
+  std::deque<std::function<void()>> mMenuQueue;
+  std::thread mMenuWorker;
+  bool mMenuWorkerStopping{false};
+
+  void startMenuWorker() {
+    std::lock_guard lock(mMenuQueueMutex);
+    if (mMenuWorker.joinable()) return;
+    mMenuWorkerStopping = false;
+    mMenuWorker = std::thread([this] {
+      for (;;) {
+        std::function<void()> action;
+        {
+          std::unique_lock queueLock(mMenuQueueMutex);
+          mMenuQueueCv.wait(queueLock, [this] {
+            return mMenuWorkerStopping || !mMenuQueue.empty();
+          });
+          if (mMenuWorkerStopping) return;
+          action = std::move(mMenuQueue.front());
+          mMenuQueue.pop_front();
+        }
+        try {
+          action();
+        } catch (const std::exception &e) {
+          mSelf.getLogger().warn("Deferred Mod Menu operation failed: {}.", e.what());
+        } catch (...) {
+          mSelf.getLogger().warn("Deferred Mod Menu operation failed.");
+        }
+      }
+    });
+  }
+
+  void enqueueMenuAction(std::function<void()> action) {
+    {
+      std::lock_guard lock(mMenuQueueMutex);
+      if (mMenuWorkerStopping || !mMenuWorker.joinable()) return;
+      mMenuQueue.emplace_back(std::move(action));
+    }
+    mMenuQueueCv.notify_one();
+  }
+
+  void stopMenuWorker() {
+    {
+      std::lock_guard lock(mMenuQueueMutex);
+      mMenuWorkerStopping = true;
+      mMenuQueue.clear();
+    }
+    mMenuQueueCv.notify_all();
+    if (mMenuWorker.joinable()) mMenuWorker.join();
+  }
+
+  ClientConfig configSnapshot()""",
+    "deferred Mod Menu worker",
 )
 s = replace_once(
     s,
