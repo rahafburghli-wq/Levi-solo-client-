@@ -44,6 +44,14 @@ jobs:
           fi
           echo "LEVI_CLIENT_DIR=$(dirname "$BUILD_SCRIPT")" >> "$GITHUB_ENV"
 
+      - name: Export expanded source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviClient-source-review
+          path: ${{ env.LEVI_CLIENT_DIR }}/
+          include-hidden-files: true
+          retention-days: 3
+
       - name: Build ARM64 LeviPack
         shell: bash
         run: |
