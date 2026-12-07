@@ -60,12 +60,12 @@ new_load = '''    if (!mConfigFile->load()) {
       mSelf.getLogger().warn("Could not reset legacy overlay and module states.");
     }
     // Remove the previous LeviClient custom MENU button/HUD even when an older
-    // package left them registered. Keep LeviLauncher's global menu shortcut visible.
+    // package left them registered. Explicitly keep LeviLauncher's global shortcut visible.
     pl::modmenu::unregisterButton(kMenuButtonId);
     pl::modmenu::submitDrawCommands(kHudModuleId, {});
     pl::modmenu::unregisterModule(kHudModuleId);
     pl::modmenu::unregisterModule(kMenuButtonModuleId);
-    pl::modmenu::setFloatingMenuButtonVisible(false);
+    pl::modmenu::setFloatingMenuButtonVisible(true);
     mLoaded.store(true, std::memory_order_release);'''
 s = replace_once(s, old_load, new_load, 'config load block')
 
@@ -74,13 +74,13 @@ s = replace_once(
     '''  bool enable() {
     bool allRegistered = true;''',
     '''  bool enable() {
-    // Hide LeviLauncher's large floating MENU shortcut while keeping the
-    // Mod Menu itself registered and reachable from the launcher's menu screen.
+    // Remove only LeviClient's old button/HUD. Keep LeviLauncher's large floating
+    // MENU shortcut visible so the user can still open the actual Mod Menu.
     pl::modmenu::unregisterButton(kMenuButtonId);
     pl::modmenu::submitDrawCommands(kHudModuleId, {});
     pl::modmenu::unregisterModule(kHudModuleId);
     pl::modmenu::unregisterModule(kMenuButtonModuleId);
-    pl::modmenu::setFloatingMenuButtonVisible(false);
+    pl::modmenu::setFloatingMenuButtonVisible(true);
 
     bool allRegistered = true;''',
     'enable block',
@@ -172,7 +172,7 @@ readme = readme.replace(
 )
 status = status.replace(
     '- [x] Added optional status HUD and floating Mod Menu button using documented Preloader APIs.\n',
-    '- [x] Removed the custom floating MENU button and HUD overlay; the Mod Menu remains accessible through LeviLauncher.\n- [x] Reset legacy overlay settings and saved module toggles to off on upgrade.\n- [ ] FPS recovery verified on the Redmi Note 14 4G: pending on-device comparison.\n',
+    '- [x] Removed LeviClient custom MENU button/HUD while preserving LeviLaunchers global floating Mod Menu shortcut.\n- [x] Reset legacy overlay settings and saved module toggles to off on upgrade.\n- [ ] FPS recovery verified on the Redmi Note 14 4G: pending on-device comparison.\n',
 )
 status = status.replace(
     '- [ ] Offline-only session guard implemented: not yet.\n',
@@ -184,6 +184,6 @@ config_path.write_text(c)
 stub_path.write_text(stub)
 readme_path.write_text(readme)
 status_path.write_text(status)
-manifest["version"] = "0.2.1-dev"
+manifest["version"] = "0.2.2-dev"
 manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
 print("LeviClient button/menu patch applied.")
