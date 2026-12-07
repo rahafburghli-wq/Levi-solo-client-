@@ -44,6 +44,13 @@ jobs:
           fi
           echo "LEVI_CLIENT_DIR=$(dirname "$BUILD_SCRIPT")" >> "$GITHUB_ENV"
 
+      - name: Apply overlay removal and run source smoke test
+        shell: bash
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/apply_runtime_patch.py" "$LEVI_CLIENT_DIR"
+          cd "$LEVI_CLIENT_DIR"
+          bash ./tests/compile_smoke.sh
+
       - name: Export expanded source for review
         uses: actions/upload-artifact@v4
         with:
