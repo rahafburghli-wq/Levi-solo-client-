@@ -1,0 +1,33 @@
+name: Extract legacy LeviSoloClient source for review
+
+on:
+  push:
+    paths:
+      - ".github/workflows/review-legacy-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract legacy source archive
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/legacy-source"
+          unzip -q "LeviSoloClient-1.26.52-source.zip" -d "$RUNNER_TEMP/legacy-source"
+          echo "Legacy source file inventory:"
+          find "$RUNNER_TEMP/legacy-source" -maxdepth 5 -type f -print | sort
+
+      - name: Upload extracted legacy source
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviSoloClient-1.26.52-source-review
+          path: \${{ runner.temp }}/legacy-source/
+          include-hidden-files: true
+          retention-days: 3
