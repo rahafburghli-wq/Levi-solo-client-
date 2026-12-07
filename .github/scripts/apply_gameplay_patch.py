@@ -71,6 +71,10 @@ public:
     std::lock_guard initializeLock(mInitializeMutex);
     mLogger = logger;
     if (mReady.load(std::memory_order_acquire)) return true;
+    if (!isSupportedGameBuild()) {
+      if (mLogger) mLogger->warn("Single-player guard blocked: this is not the verified 1.26.66.01 RC0 ARM64 game build.");
+      return false;
+    }
 
     constexpr std::string_view typeName = "14ClientInstance";
     constexpr std::string_view gameModule = "libminecraftpe.so";
@@ -166,6 +170,55 @@ public:
   }
 
 private:
+  struct GameImage {
+    std::uintptr_t base{};
+    bool found{};
+    bool supported{};
+  };
+  static constexpr std::array<unsigned char, 20> kBuildId{
+      0xe9, 0x6d, 0xdd, 0x68, 0x54, 0x18, 0x14, 0x92, 0x3c, 0x35,
+      0x46, 0x0f, 0x8b, 0x99, 0xf2, 0x7a, 0x66, 0xc5, 0x12, 0x32};
+
+  static int inspectImage(dl_phdr_info *info, std::size_t, void *opaque) {
+    if (!info || !opaque || !info->dlpi_name) return 0;
+    std::string_view name(info->dlpi_name);
+    const auto slash = name.find_last_of('/');
+    if (name.substr(slash == name.npos ? 0 : slash + 1) != "libminecraftpe.so") return 0;
+    auto &result = *static_cast<GameImage *>(opaque);
+    result.found = true;
+    result.base = static_cast<std::uintptr_t>(info->dlpi_addr);
+    for (ElfW(Half) i = 0; i < info->dlpi_phnum; ++i) {
+      const auto &header = info->dlpi_phdr[i];
+      if (header.p_type != PT_NOTE) continue;
+      const auto *notes = reinterpret_cast<const unsigned char *>(info->dlpi_addr + header.p_vaddr);
+      std::size_t cursor{};
+      while (cursor + sizeof(ElfW(Nhdr)) <= header.p_filesz) {
+        ElfW(Nhdr) note{};
+        std::memcpy(&note, notes + cursor, sizeof(note));
+        cursor += sizeof(note);
+        const std::size_t names = (static_cast<std::size_t>(note.n_namesz) + 3u) & ~std::size_t(3u);
+        const std::size_t desc = (static_cast<std::size_t>(note.n_descsz) + 3u) & ~std::size_t(3u);
+        if (names > header.p_filesz - cursor || desc > header.p_filesz - cursor - names) break;
+        const auto *nameBytes = notes + cursor;
+        const auto *descBytes = notes + cursor + names;
+        if (note.n_type == NT_GNU_BUILD_ID && note.n_namesz == 4 &&
+            note.n_descsz == kBuildId.size() && std::memcmp(nameBytes, "GNU", 4) == 0 &&
+            std::memcmp(descBytes, kBuildId.data(), kBuildId.size()) == 0) {
+          result.supported = true;
+          return 1;
+        }
+        cursor += names + desc;
+      }
+    }
+    return 1;
+  }
+
+  static bool isSupportedGameBuild() {
+    GameImage image{};
+    dl_iterate_phdr(&SessionGuard::inspectImage, &image);
+    return image.found && image.supported && image.base != 0;
+  }
+
   using GetLocalPlayerFn = void *(*)(const void *);
   using BoolConstMethod = bool (*)(const void *);
   using BoolMethod = bool (*)(void *);
