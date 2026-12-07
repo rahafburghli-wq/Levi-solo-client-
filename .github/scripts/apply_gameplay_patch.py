@@ -674,22 +674,11 @@ s = replace_once(
 
 s = replace_once(
     s,
-    '''  bool unload() {
-    mLoaded.store(false, std::memory_order_release);
-    unregisterAll();''',
-    '''  bool unload() {
-    mLoaded.store(false, std::memory_order_release);
-    unregisterAll();
-    SessionGuard::instance().shutdown();''',
-    "unload method",
-)
-
-s = replace_once(
-    s,
     '''  void unregisterAll() {
     pl::modmenu::unregisterButton(kMenuButtonId);''',
     '''  void unregisterAll() {
     AirJumpRuntime::instance().disable();
+    SessionGuard::instance().shutdown();
     pl::modmenu::unregisterButton("client.airjump.touch");
     pl::modmenu::unregisterButton(kMenuButtonId);''',
     "unregisterAll method",
