@@ -6,6 +6,7 @@ on:
     paths:
       - "LeviClient_Android_Cloud_Build.zip"
       - ".github/workflows/android-build.yml"
+      - ".github/scripts/apply_runtime_patch.py"
 
 permissions:
   contents: read
