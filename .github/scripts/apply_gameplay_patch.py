@@ -68,6 +68,7 @@ public:
   }
 
   bool initialize(pl::log::Logger *logger) {
+    std::lock_guard initializeLock(mInitializeMutex);
     mLogger = logger;
     if (mReady.load(std::memory_order_acquire)) return true;
 
@@ -122,6 +123,9 @@ public:
   }
 
   Snapshot check() const {
+    if (!mReady.load(std::memory_order_acquire)) {
+      const_cast<SessionGuard *>(this)->initialize(mLogger);
+    }
     if (!mReady.load(std::memory_order_acquire) || !mGetLocalPlayer ||
         !mIsWorldActive || !mIsInMultiplayerGame || !mIsMultiPlayerClient ||
         !mIsPrimaryLevelMultiplayer || !mIsPrimaryLevelCrossPlatformMultiplayer ||
@@ -178,6 +182,7 @@ private:
   }
 
   pl::log::Logger *mLogger{};
+  std::mutex mInitializeMutex;
   std::atomic<const void *> mClient{nullptr};
   std::atomic<void *> mPlayer{nullptr};
   void *mOriginalGetLocalPlayer{};
@@ -245,8 +250,8 @@ public:
   }
 
   void requestJump() {
-    if (mActive.load(std::memory_order_acquire) &&
-        SessionGuard::instance().check().allowed()) {
+    // The game-thread detour performs the authoritative session check before writing.
+    if (mActive.load(std::memory_order_acquire)) {
       mJumpRequested.store(true, std::memory_order_release);
     }
   }
