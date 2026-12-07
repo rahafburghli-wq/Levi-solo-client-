@@ -19,6 +19,8 @@ jobs:
 
       - name: Prepare Android SDK and NDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install build dependencies
         shell: bash
