@@ -65,7 +65,7 @@ new_load = '''    if (!mConfigFile->load()) {
     pl::modmenu::submitDrawCommands(kHudModuleId, {});
     pl::modmenu::unregisterModule(kHudModuleId);
     pl::modmenu::unregisterModule(kMenuButtonModuleId);
-    pl::modmenu::setFloatingMenuButtonVisible(true);
+    pl::modmenu::setFloatingMenuButtonVisible(false);
     mLoaded.store(true, std::memory_order_release);'''
 s = replace_once(s, old_load, new_load, 'config load block')
 
@@ -74,13 +74,13 @@ s = replace_once(
     '''  bool enable() {
     bool allRegistered = true;''',
     '''  bool enable() {
-    // Remove only LeviClient's old custom MENU button and HUD. Preserve
-    // LeviLauncher's own global floating Mod Menu shortcut.
+    // Hide LeviLauncher's large floating MENU shortcut while keeping the
+    // Mod Menu itself registered and reachable from the launcher's menu screen.
     pl::modmenu::unregisterButton(kMenuButtonId);
     pl::modmenu::submitDrawCommands(kHudModuleId, {});
     pl::modmenu::unregisterModule(kHudModuleId);
     pl::modmenu::unregisterModule(kMenuButtonModuleId);
-    pl::modmenu::setFloatingMenuButtonVisible(true);
+    pl::modmenu::setFloatingMenuButtonVisible(false);
 
     bool allRegistered = true;''',
     'enable block',
