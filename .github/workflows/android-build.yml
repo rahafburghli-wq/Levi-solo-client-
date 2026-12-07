@@ -49,8 +49,14 @@ jobs:
         run: |
           cd "$LEVI_CLIENT_DIR"
           chmod +x ./build.sh
-          # Android's __android_log_print symbol is provided by liblog.
-          export LDFLAGS="${LDFLAGS:-} -llog"
+          # The Preloader logger uses __android_log_print from Android's liblog.
+          # Link it to the actual native client target; generic LDFLAGS are not
+          # propagated to CMake's target_link_libraries with this build script.
+          cat >> CMakeLists.txt <<'CMAKE'
+          if(ANDROID AND TARGET levi_client)
+            target_link_libraries(levi_client PRIVATE log)
+          endif()
+          CMAKE
           ./build.sh --clean
 
       - name: Find built LeviPack
