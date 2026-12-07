@@ -49,6 +49,8 @@ jobs:
         run: |
           cd "$LEVI_CLIENT_DIR"
           chmod +x ./build.sh
+          # Android's __android_log_print symbol is provided by liblog.
+          export LDFLAGS="${LDFLAGS:-} -llog"
           ./build.sh --clean
 
       - name: Find built LeviPack
