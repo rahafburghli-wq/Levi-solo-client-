@@ -28,6 +28,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LeviSoloClient-1.26.52-source-review
-          path: \${{ runner.temp }}/legacy-source/
+          path: ${{ runner.temp }}/legacy-source/
           include-hidden-files: true
           retention-days: 3
