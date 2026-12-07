@@ -9,17 +9,19 @@ if len(sys.argv) != 2:
 root = Path(sys.argv[1]).resolve()
 source_path = root / "src/ClientMod.cpp"
 stub_menu = root / "tests/stubs/pl/ModMenu.hpp"
+stub_mod = root / "tests/stubs/pl/Mod.hpp"
 stub_hook = root / "tests/stubs/pl/memory/Hook.hpp"
 stub_vtable = root / "tests/stubs/pl/memory/Vtable.hpp"
 readme_path = root / "README.md"
 status_path = root / "docs/BUILD_STATUS.md"
 
-for required in (source_path, stub_menu, readme_path, status_path):
+for required in (source_path, stub_menu, stub_mod, readme_path, status_path):
     if not required.is_file():
         raise SystemExit(f"Required source file is missing: {required}")
 
 s = source_path.read_text()
 menu_stub = stub_menu.read_text()
+mod_stub = stub_mod.read_text()
 readme = readme_path.read_text()
 status = status_path.read_text()
 
@@ -743,6 +745,14 @@ menu_stub = replace_once(
     '  ButtonBuilder& behavior(ButtonBehavior) { return *this; }\n  ButtonBuilder& defaultVisible(bool) { return *this; }\n',
     "button stub behavior",
 )
+menu_stub = replace_once(
+    menu_stub,
+    'inline void unregisterButton(std::string_view) {}\n',
+    'inline void setModuleEnabled(std::string_view, bool) {}\ninline void unregisterButton(std::string_view) {}\n',
+    "module enabled stub",
+)
+if "namespace pl::log" not in mod_stub:
+    mod_stub += "\nnamespace pl::log { using Logger = ll::mod::Logger; }\n"
 stub_hook.parent.mkdir(parents=True, exist_ok=True)
 stub_hook.write_text(r'''#pragma once
 #include <cstddef>
@@ -788,6 +798,7 @@ status = status.replace(
 )
 source_path.write_text(s)
 stub_menu.write_text(menu_stub)
+stub_mod.write_text(mod_stub)
 readme_path.write_text(readme)
 status_path.write_text(status)
 print("Single-player guard and build-pinned touch AirJump patch applied.")
