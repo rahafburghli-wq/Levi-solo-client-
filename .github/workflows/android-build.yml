@@ -1,0 +1,71 @@
+name: Build LeviClient Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "LeviClient_Android_Cloud_Build.zip"
+      - ".github/workflows/android-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build zip unzip
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+
+      - name: Unpack LeviClient source bundle
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/leviclient-source"
+          unzip -q -o "LeviClient_Android_Cloud_Build.zip" -d "$RUNNER_TEMP/leviclient-source"
+          BUILD_SCRIPT="$(find "$RUNNER_TEMP/leviclient-source" -type f -name build.sh -print -quit)"
+          if [ -z "$BUILD_SCRIPT" ]; then
+            echo "Could not find build.sh inside LeviClient_Android_Cloud_Build.zip"
+            find "$RUNNER_TEMP/leviclient-source" -maxdepth 4 -type f -print
+            exit 1
+          fi
+          echo "LEVI_CLIENT_DIR=$(dirname "$BUILD_SCRIPT")" >> "$GITHUB_ENV"
+
+      - name: Build ARM64 LeviPack
+        shell: bash
+        run: |
+          cd "$LEVI_CLIENT_DIR"
+          chmod +x ./build.sh
+          ./build.sh --clean
+
+      - name: Find built LeviPack
+        id: package
+        shell: bash
+        run: |
+          PACKAGE="$(find "$LEVI_CLIENT_DIR" -type f -path '*/dist/arm64-v8a/LeviClient.levipack.zip' -print -quit)"
+          if [ -z "$PACKAGE" ]; then
+            echo "Build finished but the expected LeviPack was not found."
+            find "$LEVI_CLIENT_DIR" -maxdepth 5 -type f -print
+            exit 1
+          fi
+          echo "path=$PACKAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload LeviPack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviClient-arm64-levipack
+          path: ${{ steps.package.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
