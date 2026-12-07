@@ -7,6 +7,7 @@ on:
       - "LeviClient_Android_Cloud_Build.zip"
       - ".github/workflows/android-build.yml"
       - ".github/scripts/apply_runtime_patch.py"
+      - ".github/scripts/apply_gameplay_patch.py"
 
 permissions:
   contents: read
@@ -45,10 +46,11 @@ jobs:
           fi
           echo "LEVI_CLIENT_DIR=$(dirname "$BUILD_SCRIPT")" >> "$GITHUB_ENV"
 
-      - name: Apply overlay removal and run source smoke test
+      - name: Apply overlay, session guard and AirJump patches
         shell: bash
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/apply_runtime_patch.py" "$LEVI_CLIENT_DIR"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/apply_gameplay_patch.py" "$LEVI_CLIENT_DIR"
           cd "$LEVI_CLIENT_DIR"
           bash ./tests/compile_smoke.sh
 
